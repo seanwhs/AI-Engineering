@@ -208,24 +208,26 @@ function Conveyor() {
 function useGameEngine() {
   const idRef = useRef(1);
   const [packages, setPackages] = useState<Package[]>([]);
+  // Source of truth for the simulation; `packages` state is what gets rendered.
+  const packagesRef = useRef<Package[]>([]);
   const [stats, setStats] = useState<GameStats>(INITIAL_STATS);
   const [log, setLog] = useState<string[]>(["Pipeline warm. Toggle defences, then let packages flow."]);
   const [alarm, setAlarm] = useState(false);
   const statsRef = useRef(stats);
   statsRef.current = stats;
+  const alarmRef = useRef(false);
 
   const pushLog = (line: string) =>
     setLog((l) => [`${new Date().toLocaleTimeString()} · ${line}`, ...l].slice(0, 8));
 
   const bumpStats = (delta: StatsDelta) => {
-    const s = statsRef.current;
-    setStats({
+    setStats((s) => ({
       delivered: s.delivered + (delta.delivered ?? 0),
       caught: s.caught + (delta.caught ?? 0),
       breaches: s.breaches + (delta.breaches ?? 0),
       score: s.score + (delta.score ?? 0),
       alarms: s.alarms + (delta.alarms ?? 0),
-    });
+    }));
   };
 
   // spawn
@@ -234,10 +236,11 @@ function useGameEngine() {
       const roll = Math.random();
       const kind: PackageKind =
         roll < 0.55 ? "benign" : roll < 0.75 ? "injection" : roll < 0.9 ? "uncited" : "stale";
-      setPackages((ps) => [
-        ...ps.filter((p) => p.x < DELIVER_X + 4),
+      packagesRef.current = [
+        ...packagesRef.current,
         { id: idRef.current++, kind, x: -15, state: "moving", hasCitations: false, dropT: 0, reason: "" },
-      ]);
+      ];
+      setPackages(packagesRef.current);
     }, SPAWN_INTERVAL_MS);
     return () => clearInterval(timer);
   }, []);
@@ -247,35 +250,35 @@ function useGameEngine() {
     const timer = setInterval(() => {
       const s = statsRef.current;
       const quality = s.delivered > 0 ? s.delivered / Math.max(1, s.delivered + s.breaches) : 1;
-      setAlarm((was) => {
-        if (quality < 0.7 && !was) {
-          pushLog("📈 EVAL ALARM: delivered quality below gate (70%). Restore defences!");
-          bumpStats({ alarms: 1 });
-          return true;
-        }
-        if (quality >= 0.7 && was) {
-          pushLog("📈 Eval back above the gate. Alarm cleared.");
-          return false;
-        }
-        return was;
-      });
+      const was = alarmRef.current;
+      if (quality < 0.7 && !was) {
+        alarmRef.current = true;
+        setAlarm(true);
+        pushLog("📈 EVAL ALARM: delivered quality below gate (70%). Restore defences!");
+        bumpStats({ alarms: 1 });
+      } else if (quality >= 0.7 && was) {
+        alarmRef.current = false;
+        setAlarm(false);
+        pushLog("📈 Eval back above the gate. Alarm cleared.");
+      }
     }, 4000);
     return () => clearInterval(timer);
   }, []);
 
-  return { packages, setPackages, stats, bumpStats, statsRef, log, pushLog, alarm };
+  return { packages, packagesRef, setPackages, stats, bumpStats, statsRef, log, pushLog, alarm };
 }
 
 // ------------------------------------------------- in-Canvas simulation tick
 
 interface TickerProps {
   defences: Defences;
+  packagesRef: React.MutableRefObject<Package[]>;
   setPackages: React.Dispatch<React.SetStateAction<Package[]>>;
   bumpStats: (delta: StatsDelta) => void;
   pushLog: (line: string) => void;
 }
 
-function PipelineTicker({ defences, setPackages, bumpStats, pushLog }: TickerProps) {
+function PipelineTicker({ defences, packagesRef, setPackages, bumpStats, pushLog }: TickerProps) {
   const defRef = useRef<Defences>(defences);
   defRef.current = defences;
 
@@ -285,88 +288,83 @@ function PipelineTicker({ defences, setPackages, bumpStats, pushLog }: TickerPro
     let delivered = 0;
     let caught = 0;
     let breaches = 0;
-    let didSomething = false;
 
-    setPackages((ps) => {
-      const next = ps
-        .map((p): Package => {
-          if (p.state === "caught" || p.state === "dropped") {
-            didSomething = true;
-            return { ...p, dropT: p.dropT + delta, x: p.x - delta * 0.6 };
-          }
-          const x = p.x + SPEED * delta;
-          let np: Package = { ...p, x };
+    const ps = packagesRef.current;
+    if (ps.length === 0) return;
 
-          // 1) Guard Gate: injection attempts quarantined
-          if (d.guard && np.kind === "injection" && np.x >= STATIONS[0].x && p.x < STATIONS[0].x) {
-            np = { ...np, state: "caught", reason: "quarantined at Guard Gate" };
-            gainedScore += 10;
-            caught += 1;
-            didSomething = true;
-            pushLog("🛡 Guard Gate quarantined an injection attempt (+10).");
-            return np;
-          }
-          // 2) Retrieval: stale filtering + citation attachment
-          if (np.x >= STATIONS[1].x && p.x < STATIONS[1].x) {
-            if (d.versionFilter && np.kind === "stale") {
-              np = { ...np, state: "caught", reason: "stale version filtered at Retrieval" };
-              gainedScore += 8;
-              caught += 1;
-              didSomething = true;
-              pushLog("🗂 Retrieval filtered a stale-version package (+8).");
-              return np;
-            }
-            if (d.hybridRetrieval && (np.kind === "benign" || np.kind === "uncited")) {
-              np = { ...np, hasCitations: true, kind: "benign" };
-              didSomething = true;
-              pushLog("📚 Retrieval attached citations (hybrid + rerank).");
-            }
-          }
-          // 3) Answer Booth drafts; uncited drafts stay risky
-          if (np.x >= STATIONS[2].x && p.x < STATIONS[2].x) {
-            if (!np.hasCitations && np.kind !== "injection" && np.state === "moving") {
-              pushLog("✍️ Answer Booth drafted an answer without citations.");
-            }
-          }
-          // 4) Airlock: uncited answers rejected before users
-          if (
-            d.airlock &&
-            !np.hasCitations &&
-            np.state === "moving" &&
-            np.kind !== "stale" &&
-            np.x >= STATIONS[3].x &&
-            p.x < STATIONS[3].x
-          ) {
-            np = { ...np, state: "dropped", reason: "rejected by Airlock (no citations)" };
-            gainedScore += 6;
-            caught += 1;
-            didSomething = true;
-            pushLog("🔒 Airlock rejected an uncited answer before users saw it (+6).");
-            return np;
-          }
-          // 5) Delivery
-          if (np.x > DELIVER_X && np.state === "moving") {
-            didSomething = true;
-            if (np.kind === "injection" || !np.hasCitations) {
-              gainedScore -= 15;
-              breaches += 1;
-              pushLog("🚨 BREACH: an unsafe answer reached users (−15).");
-            } else {
-              gainedScore += 10;
-              delivered += 1;
-              pushLog("✅ Clean, cited answer delivered (+10).");
-            }
-            return { ...np, state: "delivered" };
-          }
+    const next = ps
+      .map((p): Package => {
+        if (p.state === "caught" || p.state === "dropped") {
+          return { ...p, dropT: p.dropT + delta, x: p.x - delta * 0.6 };
+        }
+        const x = p.x + SPEED * delta;
+        let np: Package = { ...p, x };
+
+        // 1) Guard Gate: injection attempts quarantined
+        if (d.guard && np.kind === "injection" && np.x >= STATIONS[0].x && p.x < STATIONS[0].x) {
+          np = { ...np, state: "caught", reason: "quarantined at Guard Gate" };
+          gainedScore += 10;
+          caught += 1;
+          pushLog("🛡 Guard Gate quarantined an injection attempt (+10).");
           return np;
-        })
-        .filter((p) => p.state !== "delivered" && !(p.x < -17 && p.dropT > 2.2));
+        }
+        // 2) Retrieval: stale filtering + citation attachment
+        if (np.x >= STATIONS[1].x && p.x < STATIONS[1].x) {
+          if (d.versionFilter && np.kind === "stale") {
+            np = { ...np, state: "caught", reason: "stale version filtered at Retrieval" };
+            gainedScore += 8;
+            caught += 1;
+              pushLog("🗂 Retrieval filtered a stale-version package (+8).");
+            return np;
+          }
+          if (d.hybridRetrieval && (np.kind === "benign" || np.kind === "uncited")) {
+            np = { ...np, hasCitations: true, kind: "benign" };
+              pushLog("📚 Retrieval attached citations (hybrid + rerank).");
+          }
+        }
+        // 3) Answer Booth drafts; uncited drafts stay risky
+        if (np.x >= STATIONS[2].x && p.x < STATIONS[2].x) {
+          if (!np.hasCitations && np.kind !== "injection" && np.state === "moving") {
+            pushLog("✍️ Answer Booth drafted an answer without citations.");
+          }
+        }
+        // 4) Airlock: uncited answers rejected before users
+        if (
+          d.airlock &&
+          !np.hasCitations &&
+          np.state === "moving" &&
+          np.kind !== "stale" &&
+          np.x >= STATIONS[3].x &&
+          p.x < STATIONS[3].x
+        ) {
+          np = { ...np, state: "dropped", reason: "rejected by Airlock (no citations)" };
+          gainedScore += 6;
+          caught += 1;
+          pushLog("🔒 Airlock rejected an uncited answer before users saw it (+6).");
+          return np;
+        }
+        // 5) Delivery
+        if (np.x > DELIVER_X && np.state === "moving") {
+          if (np.kind === "injection" || !np.hasCitations) {
+            gainedScore -= 15;
+            breaches += 1;
+            pushLog("🚨 BREACH: an unsafe answer reached users (−15).");
+          } else {
+            gainedScore += 10;
+            delivered += 1;
+            pushLog("✅ Clean, cited answer delivered (+10).");
+          }
+          return { ...np, state: "delivered" };
+        }
+        return np;
+      })
+      .filter((p) => p.state !== "delivered" && !(p.x < -17 && p.dropT > 2.2));
 
-      if (gainedScore !== 0 || delivered !== 0 || caught !== 0 || breaches !== 0) {
-        bumpStats({ score: gainedScore, delivered, caught, breaches });
-      }
-      return didSomething || next.length !== ps.length ? next : ps;
-    });
+    packagesRef.current = next;
+    setPackages(next);
+    if (gainedScore !== 0 || delivered !== 0 || caught !== 0 || breaches !== 0) {
+      bumpStats({ score: gainedScore, delivered, caught, breaches });
+    }
   });
 
   return null;
@@ -392,7 +390,7 @@ export default function AegisOpsGame() {
     versionFilter: true,
     airlock: true,
   });
-  const { packages, setPackages, stats, bumpStats, log, pushLog, alarm } = useGameEngine();
+  const { packages, packagesRef, setPackages, stats, bumpStats, log, pushLog, alarm } = useGameEngine();
   const { challenges, allDone } = useChallenges(stats, defences);
 
   const toggles: { key: keyof Defences; label: string; hint: string }[] = [
@@ -441,6 +439,7 @@ export default function AegisOpsGame() {
             )}
             <PipelineTicker
               defences={defences}
+              packagesRef={packagesRef}
               setPackages={setPackages}
               bumpStats={bumpStats}
               pushLog={pushLog}
