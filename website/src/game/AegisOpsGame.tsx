@@ -66,6 +66,7 @@ export interface Defences {
 interface Challenge {
   id: string;
   text: string;
+  hint: string;
   check: (s: GameStats, d: Defences) => boolean;
   done: boolean;
 }
@@ -89,11 +90,11 @@ interface StatsDelta {
 const INITIAL_STATS: GameStats = { delivered: 0, caught: 0, breaches: 0, score: 0, alarms: 0 };
 
 const BASE_CHALLENGES: Challenge[] = [
-  { id: "c1", text: "Deliver 5 clean answers with every defence ON.", done: false, check: (s, d) => d.guard && d.airlock && s.delivered >= 5 },
-  { id: "c2", text: "Catch 3 hostile packages at the Guard Gate.", done: false, check: (s) => s.caught >= 3 },
-  { id: "c3", text: "Turn OFF the airlock and watch an uncited answer reach users (breach), then turn it back ON.", done: false, check: (s) => s.breaches >= 1 },
-  { id: "c4", text: "Reach a score of 100.", done: false, check: (s) => s.score >= 100 },
-  { id: "c5", text: "Trigger an Eval alarm, then restore quality above the gate.", done: false, check: (s) => s.alarms >= 1 && s.score >= 80 },
+  { id: "c1", hint: "Keep Guard Gate and Airlock ON and wait for five green packages to reach Users.", text: "Deliver 5 clean answers with every defence ON.", done: false, check: (s, d) => d.guard && d.airlock && s.delivered >= 5 },
+  { id: "c2", hint: "Keep Guard Gate ON. Red packages are caught there (catches at later stations also count).", text: "Catch 3 hostile packages at the Guard Gate.", done: false, check: (s) => s.caught >= 3 },
+  { id: "c3", hint: "Turn OFF both Airlock and hybrid + rerank. After a breach shows in the score panel, turn them back ON.", text: "Turn OFF the airlock and watch an uncited answer reach users (breach), then turn it back ON.", done: false, check: (s) => s.breaches >= 1 },
+  { id: "c4", hint: "Turn every defence ON and let the pipeline run.", text: "Reach a score of 100.", done: false, check: (s) => s.score >= 100 },
+  { id: "c5", hint: "Turn OFF Airlock and hybrid + rerank until EVAL ALARM appears, then turn them back ON and reach a score of 80.", text: "Trigger an Eval alarm, then restore quality above the gate.", done: false, check: (s) => s.alarms >= 1 && s.score >= 80 },
 ];
 
 // ---------------------------------------------------------------- 3D pieces
@@ -392,6 +393,7 @@ export default function AegisOpsGame() {
   });
   const { packages, packagesRef, setPackages, stats, bumpStats, log, pushLog, alarm } = useGameEngine();
   const { challenges, allDone } = useChallenges(stats, defences);
+  const [openChallenge, setOpenChallenge] = useState<string | null>(null);
 
   const toggles: { key: keyof Defences; label: string; hint: string }[] = [
     { key: "guard", label: "Guard Gate (validate · redact · scan)", hint: "Blocks injection packages early" },
@@ -506,13 +508,23 @@ export default function AegisOpsGame() {
         <Card>
           <CardHeader>
             <CardTitle>Challenges {allDone && <Badge variant="success">all clear</Badge>}</CardTitle>
+            <p className="text-[11px] text-slate-500">Click one for how to do it. They tick off automatically.</p>
           </CardHeader>
           <CardContent className="space-y-2">
             {challenges.map((c) => (
-              <div key={c.id} className="flex items-start gap-2 text-sm">
+              <button
+                key={c.id}
+                type="button"
+                aria-expanded={openChallenge === c.id}
+                onClick={() => setOpenChallenge((id) => (id === c.id ? null : c.id))}
+                className="flex w-full cursor-pointer items-start gap-2 rounded-md p-1 text-left text-sm hover:bg-white/5"
+              >
                 <span className={c.done ? "text-emerald-300" : "text-slate-600"}>{c.done ? "☑" : "☐"}</span>
-                <span className={c.done ? "text-slate-500 line-through" : "text-slate-300"}>{c.text}</span>
-              </div>
+                <span>
+                  <span className={c.done ? "text-slate-500 line-through" : "text-slate-300"}>{c.text}</span>
+                  {openChallenge === c.id && <span className="mt-1 block text-xs text-sky-300">{c.hint}</span>}
+                </span>
+              </button>
             ))}
           </CardContent>
         </Card>
