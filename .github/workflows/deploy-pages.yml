@@ -1,0 +1,66 @@
+name: deploy-pages
+
+# Deploys the learning portal (website/) to GitHub Pages.
+# Books and tutorials are synced into website/public/content before the build,
+# so the deployed site always serves the current repo artifacts.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "books/**"
+      - "tutorials/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Build (typecheck + sync content + vite build)
+        working-directory: website
+        env:
+          # Vite base path must match the Pages URL: https://<user>.github.io/<repo>/
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: npm run build
+
+      - name: SPA fallback (404.html)
+        working-directory: website/dist
+        run: cp index.html 404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "description": "Seed catalog for the Aegis Assist learning portal. Custom uploads live in the browser (IndexedDB) and merge with this list at runtime; exported custom manifests (manifest.custom.json) can be committed beside this file to share a library statically.",
+  "items": [
+    {
+      "id": "seed-book-main",
+      "type": "book",
+      "title": "AI Engineering: From Prompt to Production (Main Book, Draft Edition)",
+      "author": "Sean Wong",
+      "description": "13 chapters + 3 appendices: foundations, prompting and context, structured outputs, retrieval, RAG, agents, evaluation, guardrails, shipping - with the Aegis Assist case study throughout.",
+      "tags": ["book", "foundations", "rag", "agents", "security"],
+      "path": "content/books/main-book.pdf",
+      "downloadDocx": "content/books/main-book.docx",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-book-workbook",
+      "type": "book",
+      "title": "The AI Engineering Companion Workbook (Draft Edition)",
+      "author": "Sean Wong",
+      "description": "Twelve guided labs with guided steps, debugging clinics, self-assessment rubrics, and a complete worked answer key. Track your progress on the Workbook page.",
+      "tags": ["workbook", "labs", "exercises"],
+      "path": "content/books/companion-workbook.pdf",
+      "downloadDocx": "content/books/companion-workbook.docx",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-doc-getting-started",
+      "type": "doc",
+      "title": "Getting Started with the Suite",
+      "author": "Aegis Assist Suite",
+      "description": "How the books, tutorials, workbook, portal and game fit together - and how to run everything locally.",
+      "tags": ["onboarding", "howto"],
+      "path": "content/docs/getting-started.md",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-doc-blueprint",
+      "type": "doc",
+      "title": "The Aegis Assist Blueprint (Quick Reference)",
+      "author": "Aegis Assist Suite",
+      "description": "The system map, naming conventions, and the non-negotiables used consistently across books, tutorials, and the game.",
+      "tags": ["architecture", "reference"],
+      "path": "content/docs/blueprint.md",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-comic-pipeline",
+      "type": "comic",
+      "title": "Pip Learns the Pipeline (4-page comic)",
+      "author": "Aegis Assist Suite",
+      "description": "A mini comic following Pip from prompt to production: tokens, contracts, index cards, and the librarian's citations.",
+      "tags": ["comic", "mascot", "beginner"],
+      "images": [
+        "content/comics/pip-tokens.png",
+        "content/comics/pip-contracts.png",
+        "content/comics/pip-indexcards.png",
+        "content/comics/pip-librarian.png"
+      ],
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-comic-pip-workbook",
+      "type": "comic",
+      "title": "Pip's Workbook Cover Art",
+      "author": "Aegis Assist Suite",
+      "description": "The companion workbook mascot art, single page.",
+      "tags": ["comic", "mascot"],
+      "images": ["content/comics/pip-workbook.png"],
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-story-injection",
+      "type": "story",
+      "title": "The Night the Runbook Fought Back",
+      "author": "Sean Wong",
+      "description": "A short teaching story about an indirect prompt-injection incident at Merlion Pay - and the funnel that made it boring.",
+      "tags": ["story", "security", "injection"],
+      "path": "content/stories/the-night-the-runbook-fought-back.md",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    },
+    {
+      "id": "seed-story-golden-set",
+      "type": "story",
+      "title": "Forty Questions That Never Change",
+      "author": "Sean Wong",
+      "description": "A short teaching story about the golden set: why an immutable exam is the most honest teammate on the team.",
+      "tags": ["story", "evaluation"],
+      "path": "content/stories/forty-questions-that-never-change.md",
+      "addedAt": "2026-12-20T00:00:00.000Z",
+      "source": "seed"
+    }
+  ]
+}

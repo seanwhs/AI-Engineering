@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-ink-950 text-slate-100; }
+  ::selection { @apply bg-aegis-glow/30 text-white; }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+  .panel {
+    @apply rounded-2xl border border-aegis-800/60 bg-ink-900/80 shadow-card;
+  }
+}
+
+/* Markdown rendering (docs, tutorials, stories) */
+.md-view { @apply text-slate-200 leading-7; }
+.md-view h1 { @apply mt-8 mb-4 text-2xl font-bold text-white border-b border-aegis-800 pb-2; }
+.md-view h2 { @apply mt-8 mb-3 text-xl font-semibold text-aegis-300; }
+.md-view h3 { @apply mt-6 mb-2 text-lg font-semibold text-aegis-300; }
+.md-view p { @apply my-3; }
+.md-view ul { @apply my-3 list-disc pl-6 space-y-1; }
+.md-view ol { @apply my-3 list-decimal pl-6 space-y-1; }
+.md-view a { @apply text-aegis-glow underline underline-offset-4; }
+.md-view blockquote { @apply my-4 border-l-4 border-aegis-500 pl-4 italic text-slate-300; }
+.md-view table { @apply my-4 w-full text-sm border-collapse overflow-x-auto block md:table; }
+.md-view th { @apply border border-aegis-800 bg-aegis-900 px-3 py-2 text-left font-semibold; }
+.md-view td { @apply border border-aegis-800 px-3 py-2 align-top; }
+.md-view code:not(pre code) { @apply rounded bg-ink-800 px-1.5 py-0.5 font-mono text-[0.85em] text-aegis-200; }
+.md-view pre { @apply my-4 overflow-x-auto rounded-xl border border-aegis-800 bg-[#0b1526] p-4 text-sm; }
+.md-view pre code { @apply bg-transparent p-0 font-mono text-slate-200; }
+.md-view hr { @apply my-6 border-aegis-800; }
+.md-view img { @apply max-w-full h-auto rounded-lg; }
+
+/* highlight.js token colors (github-dark tuned to palette) */
+.hljs { color: #c9d8e2; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #7cd3f2; }
+.hljs-string, .hljs-doctag { color: #9ece6a; }
+.hljs-comment, .hljs-quote { color: #5d7b8f; font-style: italic; }
+.hljs-title, .hljs-title.function_ { color: #e0af68; }
+.hljs-number, .hljs-symbol { color: #ff9e64; }
+.hljs-attr, .hljs-attribute, .hljs-variable { color: #73daca; }
+.hljs-built_in, .hljs-type { color: #37DCF2; }
+
+/* Slim scrollbars for code blocks */
+.md-view pre::-webkit-scrollbar, .overflow-x-auto::-webkit-scrollbar { height: 8px; }
+.md-view pre::-webkit-scrollbar-thumb, .overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #1e3450; border-radius: 8px;
+}

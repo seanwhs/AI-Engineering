@@ -1,0 +1,19 @@
+# Node / Vite
+node_modules/
+dist/
+*.local
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Cache & temp
+data/cache/
+*.log
